@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Point System</title>
+  <title>Money Incentive</title>
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -12,7 +12,6 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { font-family: 'Poppins', sans-serif; }
     h1, h2, h3 { font-family: 'Outfit', sans-serif; font-weight: 600; }
-    input, textarea, button, select { font-family: 'Poppins', sans-serif; }
   </style>
 </head>
 <body>
@@ -21,7 +20,7 @@
   <script type="text/babel">
     const { useState, useEffect } = React;
 
-    function PointSystem() {
+    function MoneyIncentive() {
       const [loading, setLoading] = useState(true);
       const [darkMode, setDarkMode] = useState(false);
       const [habits, setHabits] = useState([]);
@@ -38,9 +37,17 @@
       const [editConfirm, setEditConfirm] = useState(null);
       const [showStats, setShowStats] = useState(false);
       const [selectedHabitHistory, setSelectedHabitHistory] = useState(null);
-      const [description, setDescription] = useState('Track daily habits, earn points, allocate to savings goals. Habits lock for 2 weeks after each change.');
+      const [description, setDescription] = useState('Track daily habits, earn real money, allocate to savings goals. Habits lock for 2 weeks after each change to prevent constant tweaking.');
       const [editingDescription, setEditingDescription] = useState(false);
       const [tempDescription, setTempDescription] = useState(description);
+      const [newPurchaseName, setNewPurchaseName] = useState('');
+      const [newPurchaseAmount, setNewPurchaseAmount] = useState('');
+      const [newPurchaseGoalId, setNewPurchaseGoalId] = useState('');
+      const [newHabitName, setNewHabitName] = useState('');
+      const [newHabitValue, setNewHabitValue] = useState('');
+      const [editingHabitId, setEditingHabitId] = useState(null);
+      const [editHabitName, setEditHabitName] = useState('');
+      const [editHabitValue, setEditHabitValue] = useState('');
 
       useEffect(() => {
         const defaultHabits = [
@@ -56,7 +63,7 @@
           { id: 2, name: 'Coffee', emoji: '☕', allocated: 30, current: 0 },
         ];
 
-        const saved = localStorage.getItem('pointSystem');
+        const saved = localStorage.getItem('moneyIncentive');
         if (saved) {
           try {
             const data = JSON.parse(saved);
@@ -82,7 +89,7 @@
 
       useEffect(() => {
         if (habits.length > 0) {
-          localStorage.setItem('pointSystem', JSON.stringify({ habits, completions, purchases, savingsGoals, description }));
+          localStorage.setItem('moneyIncentive', JSON.stringify({ habits, completions, purchases, savingsGoals, description }));
         }
       }, [habits, completions, purchases, savingsGoals, description]);
 
@@ -114,7 +121,7 @@
         }
       };
 
-      const editPurchaseAmount = (id, newAmount) => {
+      const editPurchaseAmountFunc = (id, newAmount) => {
         const purchase = purchases.find(p => p.id === id);
         if (purchase) {
           const difference = parseFloat(newAmount) - purchase.amount;
@@ -125,7 +132,7 @@
         }
       };
 
-      const editAllocationAmount = (id, newAmount) => {
+      const editAllocationFunc = (id, newAmount) => {
         const goal = savingsGoals.find(g => g.id === id);
         if (goal) {
           const difference = parseFloat(newAmount) - goal.current;
@@ -144,13 +151,47 @@
         }
       };
 
+      const addPurchase = () => {
+        if (newPurchaseName.trim() && newPurchaseAmount && newPurchaseGoalId) {
+          const amount = parseFloat(newPurchaseAmount);
+          setPurchases([...purchases, { id: Date.now(), name: newPurchaseName, amount, date: new Date().toLocaleDateString(), goalId: parseInt(newPurchaseGoalId) }]);
+          setSavingsGoals(savingsGoals.map(g => g.id === parseInt(newPurchaseGoalId) ? { ...g, current: Math.max(0, g.current - amount) } : g));
+          setNewPurchaseName('');
+          setNewPurchaseAmount('');
+          setNewPurchaseGoalId('');
+          notify('Purchase logged!');
+        }
+      };
+
+      const addHabit = () => {
+        if (newHabitName.trim() && newHabitValue) {
+          setHabits([...habits, { id: Date.now(), name: newHabitName, value: parseFloat(newHabitValue), lockedUntil: null, streak: 0 }]);
+          setNewHabitName('');
+          setNewHabitValue('');
+          notify('Habit added!');
+        }
+      };
+
+      const updateHabit = (id) => {
+        if (editHabitName.trim() && editHabitValue) {
+          setHabits(habits.map(h => h.id === id ? { ...h, name: editHabitName, value: parseFloat(editHabitValue) } : h));
+          setEditingHabitId(null);
+          notify('Habit updated!');
+        }
+      };
+
+      const deleteHabit = (id) => {
+        setHabits(habits.filter(h => h.id !== id));
+        notify('Habit deleted');
+      };
+
       const exportData = () => {
         const data = { habits, completions, purchases, savingsGoals, description, exportedAt: new Date().toISOString() };
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `point-system-${new Date().toISOString().split('T')[0]}.json`;
+        a.download = `money-incentive-${new Date().toISOString().split('T')[0]}.json`;
         a.click();
         notify('Data exported!');
       };
@@ -189,7 +230,7 @@
       };
 
       const SimpleLineChart = ({ data }) => {
-        if (!data || data.length < 2) return <p style={{ fontSize: '14px', textAlign: 'center', padding: '1rem' }}>Not enough data</p>;
+        if (!data || data.length < 2) return <p style={{ fontSize: '12px', textAlign: 'center', padding: '1rem' }}>Not enough data</p>;
         const maxValue = Math.max(...data.map(d => d.count), 1);
         const points = data.map((d, i) => {
           const x = (i / (data.length - 1)) * 100;
@@ -235,13 +276,13 @@
       return (
         <div style={{ minHeight: '100vh', ...bgStyle, color: darkMode ? '#ffffff' : '#0f172a', padding: '1.5rem' }}>
           {notification && (
-            <div style={{ position: 'fixed', top: '1rem', right: '1rem', padding: '0.75rem 1.5rem', borderRadius: '1rem', background: '#a855f7', color: 'white', fontWeight: '600' }}>
+            <div style={{ position: 'fixed', top: '1rem', right: '1rem', padding: '0.75rem 1.5rem', borderRadius: '1rem', background: '#a855f7', color: 'white', fontWeight: '600', zIndex: 1000 }}>
               {notification}
             </div>
           )}
 
           {editConfirm && (
-            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
+            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
               <div style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid #a855f7`, borderRadius: '1rem', padding: '1.5rem', maxWidth: '400px' }}>
                 <p style={{ fontSize: '1.125rem', fontWeight: '600', marginBottom: '0.5rem' }}>Edit past completion?</p>
                 <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', marginBottom: '1.5rem' }}>You can only edit the last 7 days.</p>
@@ -254,7 +295,7 @@
           )}
 
           {selectedHabitHistory && (
-            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: '1rem' }}>
+            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '1rem' }}>
               <div style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid #a855f7`, borderRadius: '1rem', padding: '1.5rem', maxWidth: '800px', width: '100%', maxHeight: '400px', overflowY: 'auto' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                   <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{selectedHabitHistory.name}</h3>
@@ -267,13 +308,13 @@
 
           <div style={{ maxWidth: '800px', margin: '0 auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2rem' }}>
-              <h1 style={{ fontSize: '2.5rem' }}>💰 Point System</h1>
+              <h1 style={{ fontSize: '2.5rem' }}>💰 Money Incentive</h1>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <button onClick={() => setDarkMode(!darkMode)} style={{ fontSize: '1.5rem', background: 'none', border: 'none', cursor: 'pointer' }}>
                   {darkMode ? '☀️' : '🌙'}
                 </button>
-                <button onClick={exportData} style={{ padding: '0.5rem 1rem', borderRadius: '0.5rem', background: darkMode ? '#475569' : 'white', border: 'none', cursor: 'pointer', fontWeight: '600' }}>⬇️ Export</button>
-                <label style={{ padding: '0.5rem 1rem', borderRadius: '0.5rem', background: darkMode ? '#475569' : 'white', border: 'none', cursor: 'pointer', fontWeight: '600', display: 'flex', alignItems: 'center' }}>
+                <button onClick={exportData} style={{ padding: '0.5rem 1rem', borderRadius: '0.5rem', background: darkMode ? '#475569' : 'white', border: 'none', cursor: 'pointer', fontWeight: '600', fontSize: '0.875rem' }}>⬇️ Export</button>
+                <label style={{ padding: '0.5rem 1rem', borderRadius: '0.5rem', background: darkMode ? '#475569' : 'white', border: 'none', cursor: 'pointer', fontWeight: '600', fontSize: '0.875rem' }}>
                   ⬆️ Import
                   <input type="file" accept=".json" onChange={importData} style={{ display: 'none' }} />
                 </label>
@@ -283,7 +324,7 @@
             <div style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, borderRadius: '1.5rem', padding: '1.5rem', marginBottom: '2rem' }}>
               {editingDescription ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  <textarea value={tempDescription} onChange={(e) => setTempDescription(e.target.value)} style={{ width: '100%', border: `2px solid #a855f7`, borderRadius: '0.75rem', padding: '0.75rem', background: darkMode ? '#475569' : '#f3e8ff', color: darkMode ? '#ffffff' : '#0f172a', fontFamily: 'Poppins' }} rows="3" />
+                  <textarea value={tempDescription} onChange={(e) => setTempDescription(e.target.value)} style={{ width: '100%', border: `2px solid #a855f7`, borderRadius: '0.75rem', padding: '0.75rem', background: darkMode ? '#475569' : '#f3e8ff', color: darkMode ? '#ffffff' : '#0f172a', fontFamily: 'Poppins', fontSize: '0.875rem' }} rows="3" />
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     <button onClick={() => { setDescription(tempDescription); setEditingDescription(false); notify('Description updated'); }} style={{ flex: 1, padding: '0.5rem', background: '#a855f7', color: 'white', border: 'none', borderRadius: '0.5rem', fontWeight: '600', cursor: 'pointer' }}>Save</button>
                     <button onClick={() => setEditingDescription(false)} style={{ flex: 1, padding: '0.5rem', background: darkMode ? '#475569' : '#e9d5ff', color: darkMode ? '#ffffff' : '#0f172a', border: 'none', borderRadius: '0.5rem', fontWeight: '600', cursor: 'pointer' }}>Cancel</button>
@@ -291,7 +332,7 @@
                 </div>
               ) : (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <p style={{ fontSize: '1rem', lineHeight: '1.5', color: darkMode ? '#cbd5e1' : '#64748b' }}>{description}</p>
+                  <p style={{ fontSize: '0.875rem', lineHeight: '1.5', color: darkMode ? '#cbd5e1' : '#64748b' }}>{description}</p>
                   <button onClick={() => setEditingDescription(true)} style={{ marginLeft: '1rem', padding: '0.5rem', background: darkMode ? '#475569' : '#f3e8ff', border: 'none', borderRadius: '0.5rem', cursor: 'pointer' }}>✏️</button>
                 </div>
               )}
@@ -299,19 +340,19 @@
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
               <div style={{ background: darkMode ? '#334155' : '#ffffff', padding: '1.5rem', borderRadius: '1rem', textAlign: 'center' }}>
-                <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.875rem', fontWeight: '600' }}>EARNED</p>
+                <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.75rem', fontWeight: '600' }}>EARNED</p>
                 <p style={{ fontSize: '1.875rem', fontWeight: 'bold', color: '#a855f7', marginTop: '0.5rem' }}>${earned.toFixed(2)}</p>
               </div>
               <div style={{ background: darkMode ? '#334155' : '#ffffff', padding: '1.5rem', borderRadius: '1rem', textAlign: 'center' }}>
-                <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.875rem', fontWeight: '600' }}>BALANCE</p>
+                <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.75rem', fontWeight: '600' }}>BALANCE</p>
                 <p style={{ fontSize: '1.875rem', fontWeight: 'bold', color: '#10b981', marginTop: '0.5rem' }}>${balance.toFixed(2)}</p>
               </div>
               <div style={{ background: darkMode ? '#334155' : '#ffffff', padding: '1.5rem', borderRadius: '1rem', textAlign: 'center' }}>
-                <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.875rem', fontWeight: '600' }}>FREE BALANCE</p>
+                <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.75rem', fontWeight: '600' }}>FREE</p>
                 <p style={{ fontSize: '1.875rem', fontWeight: 'bold', color: '#06b6d4', marginTop: '0.5rem' }}>${(balance - allocatedToGoals).toFixed(2)}</p>
               </div>
               <div style={{ background: darkMode ? '#334155' : '#ffffff', padding: '1.5rem', borderRadius: '1rem', textAlign: 'center' }}>
-                <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.875rem', fontWeight: '600' }}>IN GOALS</p>
+                <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.75rem', fontWeight: '600' }}>IN GOALS</p>
                 <p style={{ fontSize: '1.875rem', fontWeight: 'bold', color: '#f59e0b', marginTop: '0.5rem' }}>${allocatedToGoals.toFixed(2)}</p>
               </div>
             </div>
@@ -328,7 +369,7 @@
 
             <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '2rem', borderBottom: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}` }}>
               {['tracker', 'progress', 'shop', 'savings'].map(tab => (
-                <button key={tab} onClick={() => setActiveTab(tab)} style={{ padding: '1rem 1.5rem', background: 'none', border: 'none', borderBottom: activeTab === tab ? '4px solid #a855f7' : 'none', color: activeTab === tab ? '#a855f7' : (darkMode ? '#cbd5e1' : '#64748b'), fontWeight: '600', cursor: 'pointer' }}>
+                <button key={tab} onClick={() => setActiveTab(tab)} style={{ padding: '1rem 1.5rem', background: 'none', border: 'none', borderBottom: activeTab === tab ? '4px solid #a855f7' : 'none', color: activeTab === tab ? '#a855f7' : (darkMode ? '#cbd5e1' : '#64748b'), fontWeight: '600', cursor: 'pointer', fontSize: '0.875rem' }}>
                   {tab.charAt(0).toUpperCase() + tab.slice(1)}
                 </button>
               ))}
@@ -339,22 +380,22 @@
 
             {showStats && (
               <div style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, borderRadius: '1.5rem', padding: '1.5rem', marginBottom: '2rem' }}>
-                <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', marginBottom: '1rem' }}>Statistics</h3>
+                <h3 style={{ fontSize: '1rem', fontWeight: 'bold', marginBottom: '1rem' }}>Statistics</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
                   <div style={{ background: darkMode ? '#475569' : '#f3e8ff', borderRadius: '0.75rem', padding: '1rem' }}>
-                    <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.875rem' }}>Total Earned</p>
+                    <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.75rem' }}>Total Earned</p>
                     <p style={{ fontSize: '1.5rem', fontWeight: 'bold', marginTop: '0.25rem' }}>${earned.toFixed(2)}</p>
                   </div>
                   <div style={{ background: darkMode ? '#475569' : '#fce7f3', borderRadius: '0.75rem', padding: '1rem' }}>
-                    <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.875rem' }}>Total Spent</p>
+                    <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.75rem' }}>Total Spent</p>
                     <p style={{ fontSize: '1.5rem', fontWeight: 'bold', marginTop: '0.25rem' }}>${spent.toFixed(2)}</p>
                   </div>
                   <div style={{ background: darkMode ? '#475569' : '#dcfce7', borderRadius: '0.75rem', padding: '1rem' }}>
-                    <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.875rem' }}>Free Balance</p>
+                    <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.75rem' }}>Free Balance</p>
                     <p style={{ fontSize: '1.5rem', fontWeight: 'bold', marginTop: '0.25rem' }}>${(balance - allocatedToGoals).toFixed(2)}</p>
                   </div>
                   <div style={{ background: darkMode ? '#475569' : '#f3e8ff', borderRadius: '0.75rem', padding: '1rem' }}>
-                    <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.875rem' }}>In Goals</p>
+                    <p style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.75rem' }}>In Goals</p>
                     <p style={{ fontSize: '1.5rem', fontWeight: 'bold', marginTop: '0.25rem' }}>${allocatedToGoals.toFixed(2)}</p>
                   </div>
                 </div>
@@ -363,41 +404,70 @@
 
             {activeTab === 'tracker' && (
               <div>
-                <div style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, borderRadius: '1rem', padding: '1.5rem', marginBottom: '2rem' }}>
+                <div style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, borderRadius: '1rem', padding: '1rem', marginBottom: '2rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <button onClick={() => { const d = new Date(selectedDate); d.setDate(d.getDate() - 1); setSelectedDate(d.toISOString().split('T')[0]); }} style={{ padding: '0.5rem 1rem', background: darkMode ? '#475569' : '#f3e8ff', border: 'none', borderRadius: '0.5rem', cursor: 'pointer' }}>←</button>
                     <div style={{ textAlign: 'center', flex: 1 }}>
-                      <p style={{ fontSize: '1.125rem', fontWeight: '600' }}>{getDateDisplay(selectedDate)}</p>
-                      {selectedDate !== today && canEditDate(selectedDate) && <p style={{ fontSize: '0.75rem', color: '#a855f7', marginTop: '0.25rem' }}>📝 Editable</p>}
-                      {!canEditDate(selectedDate) && selectedDate !== today && <p style={{ fontSize: '0.75rem', color: '#dc2626', marginTop: '0.25rem' }}>🔒 Read-only</p>}
+                      <p style={{ fontSize: '1rem', fontWeight: '600' }}>{getDateDisplay(selectedDate)}</p>
+                      {selectedDate !== today && canEditDate(selectedDate) && <p style={{ fontSize: '0.7rem', color: '#a855f7', marginTop: '0.25rem' }}>📝 Editable</p>}
+                      {!canEditDate(selectedDate) && selectedDate !== today && <p style={{ fontSize: '0.7rem', color: '#dc2626', marginTop: '0.25rem' }}>🔒 Read-only</p>}
                     </div>
                     <button onClick={() => { const d = new Date(selectedDate); d.setDate(d.getDate() + 1); if (d.toISOString().split('T')[0] <= today) setSelectedDate(d.toISOString().split('T')[0]); }} style={{ padding: '0.5rem 1rem', background: darkMode ? '#475569' : '#f3e8ff', border: 'none', borderRadius: '0.5rem', cursor: 'pointer' }}>→</button>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '2rem' }}>
                   {habits.map(habit => {
                     const completed = completions.includes(`${habit.id}-${selectedDate}`);
                     const isEditable = selectedDate === today || (canEditDate(selectedDate) && selectedDate !== today);
                     return (
-                      <button key={habit.id} onClick={() => { if (!isEditable && selectedDate !== today) { setEditConfirm({ action: () => toggleCompletion(habit.id, selectedDate) }); } else { toggleCompletion(habit.id, selectedDate); } }} style={{ textAlign: 'left', padding: '1.5rem', borderRadius: '1rem', border: `2px solid ${completed ? '#a855f7' : (darkMode ? '#475569' : '#e9d5ff')}`, background: completed ? (darkMode ? 'linear-gradient(135deg, #6b21a8, #9d174d)' : 'linear-gradient(135deg, #f3e8ff, #fce7f3)') : (darkMode ? '#334155' : '#ffffff'), color: darkMode ? '#ffffff' : '#0f172a', cursor: isEditable || selectedDate === today ? 'pointer' : 'not-allowed', opacity: !isEditable && selectedDate !== today ? 0.6 : 1, fontWeight: '600' }}>
-                        <p>{habit.name}</p>
-                        <p style={{ fontSize: '0.875rem', color: darkMode ? '#cbd5e1' : '#64748b', marginTop: '0.25rem' }}>${habit.value.toFixed(2)}</p>
-                        {completed && <span style={{ marginTop: '0.25rem' }}>✓</span>}
-                      </button>
+                      <div key={habit.id}>
+                        {editingHabitId === habit.id ? (
+                          <div style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid #a855f7`, borderRadius: '0.75rem', padding: '1rem' }}>
+                            <input type="text" value={editHabitName} onChange={(e) => setEditHabitName(e.target.value)} style={{ width: '100%', border: `2px solid #a855f7`, borderRadius: '0.5rem', padding: '0.5rem', marginBottom: '0.5rem', background: darkMode ? '#475569' : '#f3e8ff', color: darkMode ? '#ffffff' : '#0f172a', fontSize: '0.875rem' }} placeholder="Habit name" />
+                            <input type="number" step="0.01" value={editHabitValue} onChange={(e) => setEditHabitValue(e.target.value)} style={{ width: '100%', border: `2px solid #a855f7`, borderRadius: '0.5rem', padding: '0.5rem', marginBottom: '0.5rem', background: darkMode ? '#475569' : '#f3e8ff', color: darkMode ? '#ffffff' : '#0f172a', fontSize: '0.875rem' }} placeholder="$ value" />
+                            <div style={{ display: 'flex', gap: '0.5rem' }}>
+                              <button onClick={() => updateHabit(habit.id)} style={{ flex: 1, padding: '0.5rem', background: '#a855f7', color: 'white', border: 'none', borderRadius: '0.5rem', fontWeight: '600', cursor: 'pointer', fontSize: '0.75rem' }}>Save</button>
+                              <button onClick={() => setEditingHabitId(null)} style={{ flex: 1, padding: '0.5rem', background: darkMode ? '#475569' : '#e9d5ff', color: darkMode ? '#ffffff' : '#0f172a', border: 'none', borderRadius: '0.5rem', fontWeight: '600', cursor: 'pointer', fontSize: '0.75rem' }}>Cancel</button>
+                              <button onClick={() => deleteHabit(habit.id)} style={{ flex: 1, padding: '0.5rem', background: '#fee2e2', color: '#991b1b', border: 'none', borderRadius: '0.5rem', fontWeight: '600', cursor: 'pointer', fontSize: '0.75rem' }}>Delete</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button onClick={() => { if (!isEditable && selectedDate !== today) { setEditConfirm({ action: () => toggleCompletion(habit.id, selectedDate) }); } else { toggleCompletion(habit.id, selectedDate); } }} style={{ textAlign: 'left', padding: '1rem', borderRadius: '0.75rem', border: `2px solid ${completed ? '#a855f7' : (darkMode ? '#475569' : '#e9d5ff')}`, background: completed ? (darkMode ? 'linear-gradient(135deg, #6b21a8, #9d174d)' : 'linear-gradient(135deg, #f3e8ff, #fce7f3)') : (darkMode ? '#334155' : '#ffffff'), color: darkMode ? '#ffffff' : '#0f172a', cursor: isEditable || selectedDate === today ? 'pointer' : 'not-allowed', opacity: !isEditable && selectedDate !== today ? 0.6 : 1, fontWeight: '600', fontSize: '0.95rem', width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div>
+                              <p>{habit.name}</p>
+                              <p style={{ fontSize: '0.75rem', color: darkMode ? '#cbd5e1' : '#64748b', marginTop: '0.25rem' }}>${habit.value.toFixed(2)}</p>
+                            </div>
+                            {selectedDate === today && (
+                              <button onClick={(e) => { e.stopPropagation(); setEditingHabitId(habit.id); setEditHabitName(habit.name); setEditHabitValue(habit.value); }} style={{ padding: '0.25rem 0.5rem', background: 'white', color: '#0f172a', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.75rem', fontWeight: '600' }}>✏️</button>
+                            )}
+                            {completed && <span>✓</span>}
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
+
+                {selectedDate === today && (
+                  <div style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, borderRadius: '1rem', padding: '1rem' }}>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: 'bold', marginBottom: '0.75rem' }}>Add New Habit</h3>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <input type="text" value={newHabitName} onChange={(e) => setNewHabitName(e.target.value)} style={{ padding: '0.5rem', border: `2px solid #a855f7`, borderRadius: '0.5rem', background: darkMode ? '#475569' : '#f3e8ff', color: darkMode ? '#ffffff' : '#0f172a', fontSize: '0.875rem' }} placeholder="Habit name" />
+                      <input type="number" step="0.01" value={newHabitValue} onChange={(e) => setNewHabitValue(e.target.value)} style={{ padding: '0.5rem', border: `2px solid #a855f7`, borderRadius: '0.5rem', background: darkMode ? '#475569' : '#f3e8ff', color: darkMode ? '#ffffff' : '#0f172a', fontSize: '0.875rem' }} placeholder="$ value" />
+                      <button onClick={addHabit} style={{ padding: '0.5rem', background: '#a855f7', color: 'white', border: 'none', borderRadius: '0.5rem', fontWeight: '600', cursor: 'pointer', fontSize: '0.875rem' }}>+ Add Habit</button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
             {activeTab === 'progress' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1rem' }}>Habit Trends (30 days)</h2>
                 {habits.map(habit => (
-                  <button key={habit.id} onClick={() => setSelectedHabitHistory(habit)} style={{ textAlign: 'left', padding: '1rem', borderRadius: '1rem', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, background: darkMode ? '#334155' : '#ffffff', color: darkMode ? '#ffffff' : '#0f172a', cursor: 'pointer', fontWeight: '600' }}>
+                  <button key={habit.id} onClick={() => setSelectedHabitHistory(habit)} style={{ textAlign: 'left', padding: '1rem', borderRadius: '0.75rem', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, background: darkMode ? '#334155' : '#ffffff', color: darkMode ? '#ffffff' : '#0f172a', cursor: 'pointer', fontWeight: '600', fontSize: '0.95rem' }}>
                     <p>{habit.name}</p>
-                    <p style={{ fontSize: '0.75rem', color: darkMode ? '#cbd5e1' : '#64748b', marginTop: '0.25rem' }}>Click to view trend</p>
+                    <p style={{ fontSize: '0.7rem', color: darkMode ? '#cbd5e1' : '#64748b', marginTop: '0.25rem' }}>Click for 30-day trend</p>
                   </button>
                 ))}
               </div>
@@ -407,28 +477,28 @@
               <div>
                 {purchases.length > 0 && (
                   <div style={{ marginBottom: '2rem' }}>
-                    <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', marginBottom: '1rem' }}>Purchase History</h3>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 'bold', marginBottom: '1rem' }}>Purchase History</h3>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                       {[...purchases].reverse().map(purchase => {
                         const goal = savingsGoals.find(g => g.id === purchase.goalId);
                         return (
-                          <div key={purchase.id} style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, borderRadius: '1rem', padding: '1rem' }}>
+                          <div key={purchase.id} style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, borderRadius: '0.75rem', padding: '0.75rem' }}>
                             {editingPurchaseId === purchase.id ? (
                               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                                <input type="number" step="0.01" value={editPurchaseAmount} onChange={(e) => setEditPurchaseAmount(e.target.value)} style={{ flex: 1, border: `2px solid #a855f7`, borderRadius: '0.5rem', padding: '0.5rem' }} />
-                                <button onClick={() => editPurchaseAmount(purchase.id, editPurchaseAmount)} style={{ padding: '0.5rem 1rem', background: '#a855f7', color: 'white', border: 'none', borderRadius: '0.5rem', fontWeight: '600', cursor: 'pointer' }}>Save</button>
-                                <button onClick={() => setEditingPurchaseId(null)} style={{ padding: '0.5rem 1rem', background: darkMode ? '#475569' : '#e9d5ff', border: 'none', borderRadius: '0.5rem', cursor: 'pointer' }}>Cancel</button>
+                                <input type="number" step="0.01" value={editPurchaseAmount} onChange={(e) => setEditPurchaseAmount(e.target.value)} style={{ flex: 1, border: `2px solid #a855f7`, borderRadius: '0.5rem', padding: '0.5rem', fontSize: '0.75rem' }} />
+                                <button onClick={() => editPurchaseAmountFunc(purchase.id, editPurchaseAmount)} style={{ padding: '0.5rem 0.75rem', background: '#a855f7', color: 'white', border: 'none', borderRadius: '0.5rem', fontWeight: '600', cursor: 'pointer', fontSize: '0.75rem' }}>Save</button>
+                                <button onClick={() => setEditingPurchaseId(null)} style={{ padding: '0.5rem 0.75rem', background: darkMode ? '#475569' : '#e9d5ff', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.75rem' }}>X</button>
                               </div>
                             ) : (
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <div>
-                                  <p style={{ fontWeight: '600' }}>{purchase.name}</p>
-                                  <p style={{ fontSize: '0.75rem', color: darkMode ? '#cbd5e1' : '#64748b', marginTop: '0.25rem' }}>{purchase.date} • {goal?.emoji} {goal?.name}</p>
+                                  <p style={{ fontWeight: '600', fontSize: '0.9rem' }}>{purchase.name}</p>
+                                  <p style={{ fontSize: '0.7rem', color: darkMode ? '#cbd5e1' : '#64748b', marginTop: '0.25rem' }}>{purchase.date} • {goal?.emoji} {goal?.name}</p>
                                 </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                                  <p style={{ fontWeight: '600', color: '#dc2626' }}>-${purchase.amount.toFixed(2)}</p>
-                                  <button onClick={() => { setEditingPurchaseId(purchase.id); setEditPurchaseAmount(purchase.amount); }} style={{ padding: '0.25rem 0.75rem', background: darkMode ? '#475569' : 'white', border: 'none', borderRadius: '0.5rem', cursor: 'pointer' }}>✏️</button>
-                                  <button onClick={() => removePurchase(purchase.id)} style={{ padding: '0.25rem 0.75rem', background: darkMode ? '#475569' : 'white', border: 'none', borderRadius: '0.5rem', cursor: 'pointer' }}>🗑️</button>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                  <p style={{ fontWeight: '600', color: '#dc2626', fontSize: '0.9rem' }}>-${purchase.amount.toFixed(2)}</p>
+                                  <button onClick={() => { setEditingPurchaseId(purchase.id); setEditPurchaseAmount(purchase.amount); }} style={{ padding: '0.25rem 0.5rem', background: darkMode ? '#475569' : 'white', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.9rem' }}>✏️</button>
+                                  <button onClick={() => removePurchase(purchase.id)} style={{ padding: '0.25rem 0.5rem', background: darkMode ? '#475569' : 'white', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.9rem' }}>🗑️</button>
                                 </div>
                               </div>
                             )}
@@ -438,44 +508,43 @@
                     </div>
                   </div>
                 )}
-                <div style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, borderRadius: '1rem', padding: '1.5rem' }}>
-                  <h3 style={{ fontSize: '1.125rem', fontWeight: 'bold', marginBottom: '1rem' }}>Log Purchase</h3>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                    <input type="text" placeholder="Item name" style={{ padding: '0.75rem', border: `2px solid #a855f7`, borderRadius: '0.5rem', background: darkMode ? '#475569' : '#f3e8ff', color: darkMode ? '#ffffff' : '#0f172a' }} />
-                    <input type="number" step="0.01" placeholder="Amount" style={{ padding: '0.75rem', border: `2px solid #a855f7`, borderRadius: '0.5rem', background: darkMode ? '#475569' : '#f3e8ff', color: darkMode ? '#ffffff' : '#0f172a' }} />
-                    <select style={{ padding: '0.75rem', border: `2px solid #a855f7`, borderRadius: '0.5rem', background: darkMode ? '#475569' : '#f3e8ff', color: darkMode ? '#ffffff' : '#0f172a' }}>
-                      <option>Select category...</option>
+                <div style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, borderRadius: '1rem', padding: '1rem' }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 'bold', marginBottom: '0.75rem' }}>Log Purchase</h3>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <input type="text" placeholder="Item" value={newPurchaseName} onChange={(e) => setNewPurchaseName(e.target.value)} style={{ padding: '0.5rem', border: `2px solid #a855f7`, borderRadius: '0.5rem', background: darkMode ? '#475569' : '#f3e8ff', color: darkMode ? '#ffffff' : '#0f172a', fontSize: '0.875rem' }} />
+                    <input type="number" step="0.01" placeholder="$" value={newPurchaseAmount} onChange={(e) => setNewPurchaseAmount(e.target.value)} style={{ padding: '0.5rem', border: `2px solid #a855f7`, borderRadius: '0.5rem', background: darkMode ? '#475569' : '#f3e8ff', color: darkMode ? '#ffffff' : '#0f172a', fontSize: '0.875rem' }} />
+                    <select value={newPurchaseGoalId} onChange={(e) => setNewPurchaseGoalId(e.target.value)} style={{ padding: '0.5rem', border: `2px solid #a855f7`, borderRadius: '0.5rem', background: darkMode ? '#475569' : '#f3e8ff', color: darkMode ? '#ffffff' : '#0f172a', fontSize: '0.875rem' }}>
+                      <option value="">Category</option>
                       {savingsGoals.map(g => <option key={g.id} value={g.id}>{g.emoji} {g.name}</option>)}
                     </select>
+                    <button onClick={addPurchase} style={{ padding: '0.5rem', background: '#a855f7', color: 'white', border: 'none', borderRadius: '0.5rem', fontWeight: '600', cursor: 'pointer', fontSize: '0.875rem' }}>Log</button>
                   </div>
                 </div>
               </div>
             )}
 
             {activeTab === 'savings' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 {savingsGoals.map(goal => {
                   const percentage = goal.allocated > 0 ? (goal.current / goal.allocated) * 100 : 0;
                   return (
-                    <div key={goal.id} style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, borderRadius: '1rem', padding: '1.5rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                        <div>
-                          <p style={{ fontSize: '1.25rem', fontWeight: '600' }}>{goal.emoji} {goal.name}</p>
-                          <p style={{ fontSize: '0.875rem', color: darkMode ? '#cbd5e1' : '#64748b', marginTop: '0.25rem' }}>Target: ${goal.allocated.toFixed(2)}</p>
-                        </div>
+                    <div key={goal.id} style={{ background: darkMode ? '#334155' : '#ffffff', border: `2px solid ${darkMode ? '#475569' : '#e9d5ff'}`, borderRadius: '0.75rem', padding: '1rem' }}>
+                      <div style={{ marginBottom: '0.5rem' }}>
+                        <p style={{ fontSize: '1rem', fontWeight: '600' }}>{goal.emoji} {goal.name}</p>
+                        <p style={{ fontSize: '0.7rem', color: darkMode ? '#cbd5e1' : '#64748b', marginTop: '0.25rem' }}>Target: ${goal.allocated.toFixed(2)}</p>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                         {editAllocationId === goal.id ? (
-                          <div style={{ display: 'flex', gap: '0.5rem', flex: 1 }}>
-                            <input type="number" step="0.01" value={editAllocationAmount} onChange={(e) => setEditAllocationAmount(e.target.value)} style={{ flex: 1, border: `2px solid #a855f7`, borderRadius: '0.5rem', padding: '0.25rem 0.5rem' }} />
-                            <button onClick={() => editAllocationAmount(goal.id, editAllocationAmount)} style={{ padding: '0.25rem 0.75rem', background: '#a855f7', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer' }}>Save</button>
-                            <button onClick={() => setEditAllocationId(null)} style={{ padding: '0.25rem 0.75rem', background: darkMode ? '#475569' : '#e9d5ff', border: 'none', borderRadius: '0.5rem', fontSize: '0.75rem', cursor: 'pointer' }}>X</button>
+                          <div style={{ display: 'flex', gap: '0.25rem', flex: 1 }}>
+                            <input type="number" step="0.01" value={editAllocationAmount} onChange={(e) => setEditAllocationAmount(e.target.value)} style={{ flex: 1, border: `2px solid #a855f7`, borderRadius: '0.5rem', padding: '0.25rem', fontSize: '0.75rem' }} />
+                            <button onClick={() => editAllocationFunc(goal.id, editAllocationAmount)} style={{ padding: '0.25rem 0.5rem', background: '#a855f7', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '0.7rem', fontWeight: '600', cursor: 'pointer' }}>Save</button>
+                            <button onClick={() => setEditAllocationId(null)} style={{ padding: '0.25rem 0.5rem', background: darkMode ? '#475569' : '#e9d5ff', border: 'none', borderRadius: '0.5rem', fontSize: '0.7rem', cursor: 'pointer' }}>X</button>
                           </div>
                         ) : (
                           <>
-                            <span style={{ fontWeight: '600' }}>${goal.current.toFixed(2)} / ${goal.allocated.toFixed(2)}</span>
-                            <button onClick={() => { setEditAllocationId(goal.id); setEditAllocationAmount(goal.current); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#a855f7', fontWeight: '600', fontSize: '0.75rem' }}>Edit</button>
-                            <span style={{ color: darkMode ? '#cbd5e1' : '#64748b' }}>{Math.round(percentage)}%</span>
+                            <span style={{ fontWeight: '600', fontSize: '0.85rem' }}>${goal.current.toFixed(2)} / ${goal.allocated.toFixed(2)}</span>
+                            <button onClick={() => { setEditAllocationId(goal.id); setEditAllocationAmount(goal.current); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#a855f7', fontWeight: '600', fontSize: '0.7rem', marginLeft: '0.5rem' }}>Edit</button>
+                            <span style={{ color: darkMode ? '#cbd5e1' : '#64748b', fontSize: '0.85rem' }}>{Math.round(percentage)}%</span>
                           </>
                         )}
                       </div>
@@ -492,7 +561,7 @@
       );
     }
 
-    ReactDOM.render(<PointSystem />, document.getElementById('app'));
+    ReactDOM.render(<MoneyIncentive />, document.getElementById('app'));
   </script>
 </body>
 </html>
